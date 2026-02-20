@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+litellm
+asyncpg
+pyjwt[crypto]
+pyyaml
+sse-starlette
+httpx
+pydantic-settings

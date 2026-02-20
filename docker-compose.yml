@@ -1,0 +1,30 @@
+services:
+  llm-gateway:
+    build: .
+    ports:
+      - "8090:8090"
+    env_file: .env
+    depends_on:
+      llm-gateway-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  llm-gateway-db:
+    image: postgres:16-alpine
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_USER: llmgw
+      POSTGRES_PASSWORD: llmgw
+      POSTGRES_DB: llmgw
+    volumes:
+      - llm-gateway-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U llmgw"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  llm-gateway-data:
