@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
-    database_url: str = "postgresql://llmgw:llmgw@localhost:5434/llmgw"
+    database_url: str = "postgresql://cortex:cortex@localhost:5433/cortex"
     jwt_secret: str = "change-me"
     admin_secret: str | None = None
     host: str = "0.0.0.0"

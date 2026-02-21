@@ -50,9 +50,12 @@ async def call_completion(router, model, messages, **kwargs) -> tuple:
     return response, metadata
 
 
-async def call_embedding(router, model, input_data) -> tuple:
+async def call_embedding(router, model, input_data, dimensions=None) -> tuple:
     start = time.monotonic()
-    response = await router.aembedding(model=model, input=input_data)
+    kwargs = {"model": model, "input": input_data}
+    if dimensions:
+        kwargs["dimensions"] = dimensions
+    response = await router.aembedding(**kwargs)
     latency_ms = int((time.monotonic() - start) * 1000)
     actual = getattr(response, "model", None) or model
     metadata = {
@@ -60,6 +63,25 @@ async def call_embedding(router, model, input_data) -> tuple:
         "actual_model": actual,
         "retry_count": 0,
         "fallback_used": actual != model,
+        "latency_ms": latency_ms,
+    }
+    return response, metadata
+
+
+async def call_image_generation(model, messages) -> tuple:
+    start = time.monotonic()
+    litellm.drop_params = True
+    response = await litellm.acompletion(
+        model=model,
+        messages=messages,
+        modalities=["image", "text"],
+    )
+    latency_ms = int((time.monotonic() - start) * 1000)
+    metadata = {
+        "requested_model": model,
+        "actual_model": getattr(response, "model", None) or model,
+        "retry_count": 0,
+        "fallback_used": False,
         "latency_ms": latency_ms,
     }
     return response, metadata
