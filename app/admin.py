@@ -4,7 +4,7 @@ import jwt as pyjwt
 from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel
 
-from app import config, llm
+from app import config
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +51,6 @@ async def list_services(request: Request):
 @router.post("/reload", dependencies=[Depends(require_admin)])
 async def reload_config(request: Request):
     gateway_config = config.load_config()
-    llm_router = llm.init_router(gateway_config)
     request.app.state.gateway_config = gateway_config
-    request.app.state.llm_router = llm_router
-    logger.info(f"Reloaded config: {len(gateway_config.models)} models")
-    return {"models": len(gateway_config.models)}
+    logger.info("Reloaded config: fallbacks=%s", list(gateway_config.fallbacks.keys()))
+    return {"fallbacks": list(gateway_config.fallbacks.keys())}

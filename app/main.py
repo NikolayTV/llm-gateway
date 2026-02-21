@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 import fastapi
 
-from app import config, db, llm
+from app import config, db
 from app.admin import router as admin_router
 from app.routes import router
 
@@ -14,16 +14,12 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: fastapi.FastAPI):
     gateway_config = config.load_config()
-    logger.info(f"Loaded {len(gateway_config.models)} models from config")
+    logger.info("Loaded config: fallbacks=%s", list(gateway_config.fallbacks.keys()))
 
     pool = await db.init_pool(config.settings.database_url)
     logger.info("Database pool initialized")
 
-    llm_router = llm.init_router(gateway_config)
-    logger.info("LLM router initialized")
-
     app.state.db_pool = pool
-    app.state.llm_router = llm_router
     app.state.gateway_config = gateway_config
 
     yield

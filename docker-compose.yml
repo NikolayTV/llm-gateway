@@ -2,7 +2,7 @@ services:
   llm-gateway:
     build: .
     ports:
-      - "8090:8090"
+      - "8099:8099"
     env_file: .env
     stop_grace_period: 70s
     restart: unless-stopped

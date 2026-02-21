@@ -1,42 +1,8 @@
-default_model: "deepseek-chat"
-
-models:
-  - name: "deepseek-chat"
-    deployments:
-      - provider: deepseek
-        model: deepseek/deepseek-chat
-        api_key_env: DEEPSEEK_API_KEY
-      - provider: openrouter
-        model: openrouter/deepseek/deepseek-chat
-        api_key_env: OPENROUTER_API_KEY
-
-  - name: "deepseek-reasoner"
-    deployments:
-      - provider: deepseek
-        model: deepseek/deepseek-reasoner
-        api_key_env: DEEPSEEK_API_KEY
-
-  - name: "gemini-flash"
-    deployments:
-      - provider: openrouter
-        model: openrouter/google/gemini-3-flash-preview
-        api_key_env: OPENROUTER_API_KEY
-
-  - name: "gemini-pro"
-    deployments:
-      - provider: openrouter
-        model: openrouter/google/gemini-3-pro-preview
-        api_key_env: OPENROUTER_API_KEY
-
-  - name: "embedding"
-    deployments:
-      - provider: openrouter
-        model: openrouter/qwen/qwen3-embedding-4b
-        api_key_env: OPENROUTER_API_KEY
+default_model: deepseek/deepseek-chat
 
 fallbacks:
-  deepseek-chat: ["gemini-flash"]
-  deepseek-reasoner: ["deepseek-chat"]
+  deepseek/deepseek-chat: [openrouter/deepseek/deepseek-chat]
+  deepseek/deepseek-reasoner: [deepseek/deepseek-chat]
 
 retry:
   max_retries: 3

@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 
 import yaml
@@ -13,20 +14,9 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me"
     admin_secret: str | None = None
     host: str = "0.0.0.0"
-    port: int = 8090
+    port: int = 8099
 
-    model_config = SettingsConfigDict(env_file=".env")
-
-
-class Deployment(BaseModel):
-    provider: str
-    model: str
-    api_key_env: str
-
-
-class ModelConfig(BaseModel):
-    name: str
-    deployments: list[Deployment]
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 class RetryConfig(BaseModel):
@@ -35,22 +25,21 @@ class RetryConfig(BaseModel):
 
 
 class GatewayConfig(BaseModel):
-    default_model: str
-    models: list[ModelConfig]
+    default_model: str = "deepseek/deepseek-chat"
     fallbacks: dict[str, list[str]] = {}
     retry: RetryConfig = RetryConfig()
 
-    @property
-    def model_names(self) -> set[str]:
-        return {m.name for m in self.models}
+    def get_fallbacks(self, model: str) -> list[str]:
+        return [model] + self.fallbacks.get(model, [])
 
-    def resolve_model(self, model: str | None = None) -> str:
-        if model:
-            if model not in self.model_names:
-                logger.warning(f"Model '{model}' not found in config, falling back to '{self.default_model}'")
-                return self.default_model
-            return model
-        return self.default_model
+    @staticmethod
+    def api_key_env(model: str) -> str:
+        provider = model.split("/", 1)[0]
+        return f"{provider.upper()}_API_KEY"
+
+    @staticmethod
+    def get_api_key(model: str) -> str:
+        return os.environ.get(GatewayConfig.api_key_env(model), "")
 
 
 def load_config(path: Path = Path("models.yaml")) -> GatewayConfig:
