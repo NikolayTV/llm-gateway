@@ -42,13 +42,10 @@ async def get_request_context(request: Request) -> RequestContext:
     token = auth[7:].strip()
     if not token:
         raise HTTPException(status_code=401)
-    account_id = request.headers.get("X-Account-Id")
-    user_id = request.headers.get("X-User-Id")
-    task_type = request.headers.get("X-Task-Type")
     return validate_token(
         token,
         settings.jwt_secret,
-        account_id=account_id,
-        user_id=user_id,
-        task_type=task_type,
+        account_id=request.headers.get("X-Account-Id"),
+        user_id=request.headers.get("X-User-Id"),
+        task_type=request.headers.get("X-Task-Type"),
     )

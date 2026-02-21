@@ -25,7 +25,7 @@ async def write_usage(pool: asyncpg.Pool, data: dict) -> None:
             data.get("actual_model"),
             data.get("fallback_used", False),
             data.get("retry_count", 0),
-            data.get("status", "success"),
+            data.get("status"),
             data.get("prompt_tokens"),
             data.get("completion_tokens"),
             data.get("total_tokens"),

@@ -14,4 +14,4 @@ COPY . .
 
 EXPOSE 8090
 
-CMD ["sh", "-c", "dbmate -d db/migrations -u $DATABASE_URL up && uvicorn app.main:app --host 0.0.0.0 --port 8090"]
+CMD ["sh", "-c", "dbmate -d db/migrations -u $DATABASE_URL up && uvicorn app.main:app --host 0.0.0.0 --port 8090 --timeout-graceful-shutdown 65"]

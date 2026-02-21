@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 import fastapi
 
 from app import config, db, llm
+from app.admin import router as admin_router
 from app.routes import router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -33,6 +34,7 @@ async def lifespan(app: fastapi.FastAPI):
 
 app = fastapi.FastAPI(title="LLM Gateway", lifespan=lifespan)
 app.include_router(router)
+app.include_router(admin_router)
 
 
 @app.get("/health")

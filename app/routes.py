@@ -1,5 +1,4 @@
 import asyncio
-from datetime import datetime
 
 from fastapi import APIRouter, Request, Depends
 from pydantic import BaseModel
@@ -36,7 +35,7 @@ async def chat_completions(
     pool = request.app.state.db_pool
     config = request.app.state.gateway_config
 
-    model = config.resolve_model(task_type=ctx.task_type, model=body.model)
+    model = config.resolve_model(model=body.model)
 
     kwargs = {}
     if body.response_format:
@@ -81,7 +80,7 @@ async def embeddings(
     pool = request.app.state.db_pool
     config = request.app.state.gateway_config
 
-    model = config.resolve_model(task_type="embedding", model=body.model)
+    model = config.resolve_model(model=body.model)
 
     try:
         response, metadata = await llm.call_embedding(llm_router, model, body.input)
@@ -97,43 +96,6 @@ async def embeddings(
         }
         asyncio.create_task(usage.record_usage(pool, ctx, metadata, error=str(e)))
         raise
-
-
-@router.get("/usage")
-async def query_usage(
-    request: Request,
-    ctx: RequestContext = Depends(get_request_context),
-    service: str | None = None,
-    account_id: str | None = None,
-    from_date: datetime | None = None,
-    to_date: datetime | None = None,
-    limit: int = 100,
-):
-    pool = request.app.state.db_pool
-    conditions = []
-    params = []
-    idx = 1
-    if service:
-        conditions.append(f"service = ${idx}")
-        params.append(service)
-        idx += 1
-    if account_id:
-        conditions.append(f"account_id = ${idx}")
-        params.append(account_id)
-        idx += 1
-    if from_date:
-        conditions.append(f"created_at >= ${idx}")
-        params.append(from_date)
-        idx += 1
-    if to_date:
-        conditions.append(f"created_at <= ${idx}")
-        params.append(to_date)
-        idx += 1
-    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-    params.append(min(limit, 1000))
-    query = f"SELECT * FROM usage_events {where} ORDER BY created_at DESC LIMIT ${idx}"
-    rows = await pool.fetch(query, *params)
-    return {"events": [dict(r) for r in rows]}
 
 
 async def _stream_response(llm_router, pool, ctx, model, messages, kwargs):
