@@ -1,214 +1,381 @@
-# LLM Gateway Deployment
+# Production Deployment Guide
+
+This guide covers deploying LLM Gateway to production. For local development, see the [README](README.md).
+
+---
+
+## Table of Contents
+
+- [Architecture Overview](#architecture-overview)
+- [Prerequisites](#prerequisites)
+- [Docker Compose](#docker-compose)
+- [Kubernetes](#kubernetes)
+- [Database Setup](#database-setup)
+- [Security Checklist](#security-checklist)
+- [Service Registration](#service-registration)
+- [Health Checks & Monitoring](#health-checks--monitoring)
+- [Scaling](#scaling)
+- [Troubleshooting](#troubleshooting)
+
+---
+
+## Architecture Overview
+
+```
+                    ┌─────────────────────────────────────────────┐
+                    │              Production Setup                │
+                    │                                             │
+  Clients ────────▶│  Load Balancer / Reverse Proxy (:443)       │
+                    │         │                                   │
+                    │         ▼                                   │
+                    │  ┌─────────────┐  ┌─────────────┐          │
+                    │  │  Gateway 1  │  │  Gateway 2  │  ...     │
+                    │  │    :8090    │  │    :8090    │          │
+                    │  └──────┬──────┘  └──────┬──────┘          │
+                    │         │                │                  │
+                    │         ▼                ▼                  │
+                    │  ┌──────────────────────────┐              │
+                    │  │  PostgreSQL (managed)     │              │
+                    │  └──────────────────────────┘              │
+                    └─────────────────────────────────────────────┘
+```
+
+The gateway is stateless — scale horizontally by adding instances. All state lives in PostgreSQL.
+
+---
 
 ## Prerequisites
 
-- Docker & Docker Compose
-- API keys: DeepSeek and/or OpenRouter
+| Requirement | Minimum | Recommended |
+|---|---|---|
+| Docker | 24+ | Latest |
+| PostgreSQL | 14 | 16 |
+| RAM | 256 MB | 512 MB |
+| CPU | 1 vCPU | 2 vCPU |
+| [dbmate](https://github.com/amacneil/dbmate) | Latest | Bundled in Docker image |
 
-## Quick Start (Docker Compose)
+---
+
+## Docker Compose
+
+### 1. Configure environment
 
 ```bash
-cd llm-gateway
 cp .env.dist .env
 ```
 
-Edit `.env`:
+```bash
+# .env — production values
+DATABASE_URL=postgresql://llmgw:$(openssl rand -hex 16)@llm-gateway-db:5432/llmgw
+JWT_SECRET=$(openssl rand -hex 32)
+ADMIN_SECRET=$(openssl rand -hex 32)
 
-```
-DATABASE_URL=postgresql://llmgw:llmgw@llm-gateway-db:5432/llmgw
-JWT_SECRET=<generate-a-strong-secret>
+# Provider keys
 DEEPSEEK_API_KEY=sk-...
 OPENROUTER_API_KEY=sk-or-...
 ```
 
-Note: inside Docker Compose, the DB host is `llm-gateway-db` (the service name), port `5432` (internal). From the host machine, the DB is accessible at `localhost:5434`.
+### 2. Deploy
 
 ```bash
 docker compose up --build -d
 ```
 
 This will:
-1. Start Postgres 16 on port 5434 (host)
+1. Start PostgreSQL 16 on port 5434 (host-mapped)
 2. Wait for DB health check
-3. Run dbmate migrations (create tables + ENUMs)
+3. Run dbmate migrations automatically
 4. Start the gateway on port 8090
 
-Verify:
+### 3. Verify
 
 ```bash
 curl http://localhost:8090/health
 # {"status":"ok"}
 ```
 
-## Generate Service Tokens
+### Compose in an existing stack
 
-Each calling service needs a JWT token. Generate them with the CLI:
+Add the gateway to your root `docker-compose.yml`:
+
+```yaml
+services:
+  llm-gateway:
+    build: ./llm-gateway
+    ports:
+      - "8090:8090"
+    env_file: ./llm-gateway/.env
+    restart: unless-stopped
+    stop_grace_period: 70s
+    depends_on:
+      your-postgres:
+        condition: service_healthy
+```
+
+Set `DATABASE_URL` to point at your existing Postgres instance. Migrations run on container start.
+
+---
+
+## Kubernetes
+
+### Deployment
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: llm-gateway
+  template:
+    metadata:
+      labels:
+        app: llm-gateway
+    spec:
+      containers:
+        - name: llm-gateway
+          image: your-registry/llm-gateway:latest
+          ports:
+            - containerPort: 8090
+          envFrom:
+            - secretRef:
+                name: llm-gateway-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8090
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "1000m"
+```
+
+### Service
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-gateway
+spec:
+  selector:
+    app: llm-gateway
+  ports:
+    - port: 8090
+      targetPort: 8090
+```
+
+### Secrets
+
+```bash
+kubectl create secret generic llm-gateway-secrets \
+  --from-literal=DATABASE_URL='postgresql://...' \
+  --from-literal=JWT_SECRET='...' \
+  --from-literal=ADMIN_SECRET='...' \
+  --from-literal=DEEPSEEK_API_KEY='sk-...' \
+  --from-literal=OPENROUTER_API_KEY='sk-or-...'
+```
+
+### Migrations
+
+Run as an init container or a Job before deployment:
+
+```yaml
+initContainers:
+  - name: migrate
+    image: your-registry/llm-gateway:latest
+    command: ["dbmate", "-d", "db/migrations", "-u", "$(DATABASE_URL)", "up"]
+    envFrom:
+      - secretRef:
+          name: llm-gateway-secrets
+```
+
+---
+
+## Database Setup
+
+### Managed Postgres (recommended for production)
+
+Use AWS RDS, GCP Cloud SQL, or any managed PostgreSQL 14+. Create a database and user:
+
+```sql
+CREATE USER llmgw WITH PASSWORD 'strong-password-here';
+CREATE DATABASE llmgw OWNER llmgw;
+```
+
+### Run migrations
+
+```bash
+DATABASE_URL="postgresql://llmgw:pass@your-db-host:5432/llmgw?sslmode=require" \
+  dbmate -d db/migrations up
+```
+
+### Backup
+
+Usage events are append-only. Standard `pg_dump` works:
+
+```bash
+pg_dump -h your-db-host -U llmgw -d llmgw -t usage_events --data-only > usage_backup.sql
+```
+
+---
+
+## Security Checklist
+
+- [ ] **JWT_SECRET** — use `openssl rand -hex 32`, never use the default
+- [ ] **ADMIN_SECRET** — set a strong value or leave unset to disable admin API entirely
+- [ ] **DATABASE_URL** — use strong credentials, enable SSL (`?sslmode=require`)
+- [ ] **API keys** — store in secrets manager, not in version control
+- [ ] **Network** — gateway should not be publicly accessible; place behind a reverse proxy or VPN
+- [ ] **TLS** — terminate TLS at the load balancer / reverse proxy
+- [ ] **`.env` file** — listed in `.gitignore`, never commit
+
+---
+
+## Service Registration
+
+### Via CLI (simple)
 
 ```bash
 # Inside the container
-docker compose exec llm-gateway python -m app.cli create-token --service ai_assistant
+docker compose exec llm-gateway python -m app.cli create-token --service my-app
 
-# Or locally (same JWT_SECRET)
-JWT_SECRET=<your-secret> python -m app.cli create-token --service ai_assistant
-JWT_SECRET=<your-secret> python -m app.cli create-token --service aiapi
-JWT_SECRET=<your-secret> python -m app.cli create-token --service ai_assistant --account-id acc_123
+# Locally (same JWT_SECRET)
+JWT_SECRET=your-secret python -m app.cli create-token --service my-app
+JWT_SECRET=your-secret python -m app.cli create-token --service my-app --account-id acc_123
 ```
 
-Store the generated tokens in each calling service's `.env`.
-
-## Calling the Gateway
-
-### Chat Completions
+### Via Admin API (programmatic)
 
 ```bash
-curl -X POST http://localhost:8090/v1/chat/completions \
-  -H "Authorization: Bearer <token>" \
+curl -X POST http://localhost:8090/admin/services \
+  -H "Authorization: Bearer $ADMIN_SECRET" \
   -H "Content-Type: application/json" \
-  -d '{
-    "messages": [{"role": "user", "content": "Hello"}]
-  }'
+  -d '{"name": "my-app"}'
+# Returns: {"service": "my-app", "token": "eyJ..."}
 ```
 
-Optional headers:
-
-```
-X-Account-Id: acc_123
-X-User-Id: usr_456
-X-Task-Type: multimodal
-```
-
-Optional body fields: `model`, `stream`, `response_format`, `tools`, `temperature`, `max_tokens`.
-
-### Streaming
+### List registered services
 
 ```bash
-curl -X POST http://localhost:8090/v1/chat/completions \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "messages": [{"role": "user", "content": "Hello"}],
-    "stream": true
-  }'
+curl http://localhost:8090/admin/services \
+  -H "Authorization: Bearer $ADMIN_SECRET"
 ```
 
-### Embeddings
+---
+
+## Health Checks & Monitoring
+
+### Health endpoint
 
 ```bash
-curl -X POST http://localhost:8090/v1/embeddings \
-  -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "input": "some text to embed"
-  }'
+curl http://localhost:8090/health
+# {"status":"ok"}
 ```
 
-### Query Usage
+### Usage queries
+
+```sql
+-- Requests per hour (last 24h)
+SELECT date_trunc('hour', created_at) AS hour, count(*), sum(cost_usd)
+FROM usage_events
+WHERE created_at > now() - interval '24 hours'
+GROUP BY hour ORDER BY hour DESC;
+
+-- Error rate by model
+SELECT actual_model, status, count(*)
+FROM usage_events
+WHERE created_at > now() - interval '1 hour'
+GROUP BY actual_model, status;
+
+-- Cost by service (this month)
+SELECT service, sum(cost_usd) AS total_cost, count(*) AS requests
+FROM usage_events
+WHERE created_at > date_trunc('month', now())
+GROUP BY service ORDER BY total_cost DESC;
+
+-- Fallback usage
+SELECT requested_model, actual_model, count(*)
+FROM usage_events
+WHERE fallback_used = true AND created_at > now() - interval '24 hours'
+GROUP BY requested_model, actual_model;
+```
+
+### Docker logs
 
 ```bash
-curl "http://localhost:8090/v1/usage?service=ai_assistant&limit=50" \
-  -H "Authorization: Bearer <token>"
+docker compose logs -f llm-gateway
 ```
 
-Filters: `service`, `account_id`, `from_date`, `to_date`, `limit` (max 1000).
+---
 
-## Model Routing
+## Scaling
 
-Configured in `models.yaml`. The gateway resolves which model to use in this order:
+### Horizontal scaling
 
-1. Explicit `model` field in request body (highest priority)
-2. `X-Task-Type` header mapped via `tasks:` in YAML
-3. `default_model` from YAML (deepseek-chat)
-
-## Adding Models or Services
-
-### New model
-
-1. Add the model to `models.yaml` (name + deployments)
-2. Add the ENUM value via a new dbmate migration:
+The gateway is stateless. Scale by adding replicas:
 
 ```bash
-# Create migration file
-cat > db/migrations/20260221000001_add_model_xyz.sql << 'EOF'
--- migrate:up
-ALTER TYPE model_type ADD VALUE 'xyz';
-
--- migrate:down
-EOF
+# Docker Compose
+docker compose up --scale llm-gateway=3 -d
 ```
 
-3. Rebuild and restart: `docker compose up --build -d`
+```yaml
+# Kubernetes
+spec:
+  replicas: 5
+```
 
-### New service
+### Connection pooling
 
-Same pattern -- add to `service_type` ENUM via migration:
+The gateway uses asyncpg with a connection pool (default: 2–10 connections). For high throughput, tune via code or use PgBouncer in front of Postgres.
+
+### Rate limiting
+
+Not built-in. Add at the reverse proxy layer (nginx, Envoy, cloud LB).
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `401 Unauthorized` | Invalid or missing JWT | Regenerate token with correct `JWT_SECRET` |
+| `403 Admin API disabled` | `ADMIN_SECRET` not set | Set `ADMIN_SECRET` env var |
+| Connection refused on `:8090` | Gateway not running | Check `docker compose logs llm-gateway` |
+| `relation "usage_events" does not exist` | Migrations not run | Run `dbmate -d db/migrations up` |
+| Provider timeout | Upstream LLM slow/down | Fallbacks should kick in; check `models.yaml` |
+| High latency | Cold start or provider issue | Check `latency_ms` in usage_events |
+
+### Reset everything
 
 ```bash
-cat > db/migrations/20260221000002_add_service_newapp.sql << 'EOF'
--- migrate:up
-ALTER TYPE service_type ADD VALUE 'newapp';
-
--- migrate:down
-EOF
+docker compose down -v   # removes volumes (DB data)
+docker compose up --build -d
 ```
 
-Generate a token: `python -m app.cli create-token --service newapp`
+---
 
-## Running Locally (without Docker)
+## Hot-Reload Config
+
+Update `models.yaml` and reload without restarting:
 
 ```bash
-cd llm-gateway
-pip install -r requirements.txt
-
-# Start Postgres (e.g. via docker)
-docker run -d --name llmgw-db -p 5434:5432 \
-  -e POSTGRES_USER=llmgw -e POSTGRES_PASSWORD=llmgw -e POSTGRES_DB=llmgw \
-  postgres:16-alpine
-
-# Run migrations
-DATABASE_URL="postgresql://llmgw:llmgw@localhost:5434/llmgw?sslmode=disable" dbmate -d db/migrations up
-
-# Start
-cp .env.dist .env  # edit with your keys, keep DATABASE_URL as localhost:5434
-uvicorn app.main:app --port 8090 --reload
-```
-
-## Integration with Existing Services
-
-In `ai-assistant` or `aiapi`, replace direct LiteLLM calls with HTTP calls to the gateway:
-
-```python
-import httpx
-
-GATEWAY_URL = "http://llm-gateway:8090"
-GATEWAY_TOKEN = os.environ["LLM_GATEWAY_TOKEN"]
-
-async def call_llm(messages, task_type=None, model=None):
-    headers = {"Authorization": f"Bearer {GATEWAY_TOKEN}"}
-    if task_type:
-        headers["X-Task-Type"] = task_type
-    body = {"messages": messages}
-    if model:
-        body["model"] = model
-    async with httpx.AsyncClient() as client:
-        resp = await client.post(f"{GATEWAY_URL}/v1/chat/completions", json=body, headers=headers, timeout=120)
-        resp.raise_for_status()
-        return resp.json()
-```
-
-When running in Docker Compose alongside other services, add `llm-gateway` to the shared network in the root `docker-compose.yml`.
-
-## Monitoring
-
-Check usage via the API:
-
-```bash
-curl "http://localhost:8090/v1/usage?service=ai_assistant&from_date=2026-02-20T00:00:00Z" \
-  -H "Authorization: Bearer <token>"
-```
-
-Or query Postgres directly:
-
-```bash
-docker compose exec llm-gateway-db psql -U llmgw -c \
-  "SELECT service, actual_model, count(*), sum(cost_usd) FROM usage_events GROUP BY service, actual_model;"
+curl -X POST http://localhost:8090/admin/reload \
+  -H "Authorization: Bearer $ADMIN_SECRET"
+# {"fallbacks": ["deepseek/deepseek-chat", ...]}
 ```
