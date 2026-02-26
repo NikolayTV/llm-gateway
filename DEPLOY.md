@@ -16,7 +16,7 @@ Edit `.env`:
 
 ```
 DATABASE_URL=postgresql://llmgw:llmgw@llm-gateway-db:5432/llmgw
-JWT_SECRET=<generate-a-strong-secret>
+API_TOKEN=<generate-a-strong-secret>
 DEEPSEEK_API_KEY=sk-...
 OPENROUTER_API_KEY=sk-or-...
 ```
@@ -40,21 +40,15 @@ curl http://localhost:8090/health
 # {"status":"ok"}
 ```
 
-## Generate Service Tokens
+## Service Authentication
 
-Each calling service needs a JWT token. Generate them with the CLI:
+All calling services use the same `API_TOKEN` from `.env`. Set it as `LLM_GATEWAY_TOKEN` in each caller's environment.
+
+To generate a random token:
 
 ```bash
-# Inside the container
-docker compose exec llm-gateway python -m app.cli create-token --service ai_assistant
-
-# Or locally (same JWT_SECRET)
-JWT_SECRET=<your-secret> python -m app.cli create-token --service ai_assistant
-JWT_SECRET=<your-secret> python -m app.cli create-token --service aiapi
-JWT_SECRET=<your-secret> python -m app.cli create-token --service ai_assistant --account-id acc_123
+python -m app.cli generate-token
 ```
-
-Store the generated tokens in each calling service's `.env`.
 
 ## Calling the Gateway
 
@@ -151,7 +145,7 @@ ALTER TYPE service_type ADD VALUE 'newapp';
 EOF
 ```
 
-Generate a token: `python -m app.cli create-token --service newapp`
+The new service will authenticate using the same `API_TOKEN`.
 
 ## Running Locally (without Docker)
 
