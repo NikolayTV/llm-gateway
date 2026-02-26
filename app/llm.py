@@ -1,19 +1,16 @@
 import os
 import time
-import logging
 from collections.abc import AsyncGenerator
 
 import litellm
 import litellm.router
+import structlog
 
 from app.config import GatewayConfig
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 litellm.suppress_debug_info = True
-logging.getLogger("LiteLLM").setLevel(logging.WARNING)
-logging.getLogger("LiteLLM Router").setLevel(logging.WARNING)
-logging.getLogger("litellm").setLevel(logging.WARNING)
 
 
 def init_router(config: GatewayConfig) -> litellm.router.Router:

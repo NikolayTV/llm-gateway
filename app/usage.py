@@ -1,9 +1,8 @@
-import logging
-
+import structlog
 import asyncpg
 import litellm
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 async def write_usage(pool: asyncpg.Pool, data: dict) -> None:
@@ -34,7 +33,7 @@ async def write_usage(pool: asyncpg.Pool, data: dict) -> None:
             data.get("error_message"),
         )
     except Exception as e:
-        logger.warning(f"Failed to write usage: {e}")
+        logger.warning("Failed to write usage", error=str(e))
 
 
 async def record_usage(

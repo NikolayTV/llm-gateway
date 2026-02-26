@@ -2,8 +2,12 @@ fastapi
 uvicorn[standard]
 litellm
 asyncpg
-pyjwt[crypto]
 pyyaml
 sse-starlette
 httpx
 pydantic-settings
+structlog
+opentelemetry-sdk>=1.30.0
+opentelemetry-exporter-otlp-proto-grpc>=1.30.0
+opentelemetry-instrumentation-httpx>=0.51b0
+opentelemetry-instrumentation-fastapi>=0.51b0

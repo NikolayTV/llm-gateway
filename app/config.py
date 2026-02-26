@@ -1,21 +1,23 @@
-import logging
 from pathlib import Path
 
+import structlog
 import yaml
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 class Settings(BaseSettings):
     database_url: str = "postgresql://llmgw:llmgw@localhost:5434/llmgw"
-    jwt_secret: str = "change-me"
+    api_token: str = "change-me"
     admin_secret: str | None = None
     host: str = "0.0.0.0"
     port: int = 8090
+    log_level: str = "INFO"
+    log_format: str = "console"
 
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 class Deployment(BaseModel):
@@ -47,7 +49,7 @@ class GatewayConfig(BaseModel):
     def resolve_model(self, model: str | None = None) -> str:
         if model:
             if model not in self.model_names:
-                logger.warning(f"Model '{model}' not found in config, falling back to '{self.default_model}'")
+                logger.warning("Model not found, using default", requested=model, fallback=self.default_model)
                 return self.default_model
             return model
         return self.default_model

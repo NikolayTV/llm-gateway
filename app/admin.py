@@ -1,12 +1,10 @@
-import logging
-
-import jwt as pyjwt
+import structlog
 from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel
 
 from app import config, llm
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 router = APIRouter(prefix="/admin")
 
@@ -35,10 +33,7 @@ async def create_service(body: ServiceCreate, request: Request):
         )
     except Exception:
         raise HTTPException(status_code=409, detail="Service already exists")
-    token = pyjwt.encode(
-        {"service": body.name}, config.settings.jwt_secret, algorithm="HS256"
-    )
-    return {"service": body.name, "token": token}
+    return {"service": body.name, "token": config.settings.api_token}
 
 
 @router.get("/services", dependencies=[Depends(require_admin)])
@@ -54,5 +49,5 @@ async def reload_config(request: Request):
     llm_router = llm.init_router(gateway_config)
     request.app.state.gateway_config = gateway_config
     request.app.state.llm_router = llm_router
-    logger.info(f"Reloaded config: {len(gateway_config.models)} models")
+    logger.info("Config reloaded", models=len(gateway_config.models))
     return {"models": len(gateway_config.models)}
