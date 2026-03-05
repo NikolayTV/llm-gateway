@@ -58,6 +58,10 @@ async def record_usage(
         except Exception:
             pass
 
+    if not context.service:
+        logger.warning("Skipping usage write: missing X-Service header", request_id=metadata.get("request_id"))
+        return
+
     data = {
         "service": context.service,
         "account_id": context.account_id,

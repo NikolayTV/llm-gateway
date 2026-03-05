@@ -48,10 +48,10 @@ class GatewayConfig(BaseModel):
 
     def resolve_model(self, model: str | None = None) -> str:
         if model:
-            if model not in self.model_names:
-                logger.warning("Model not found, using default", requested=model, fallback=self.default_model)
-                return self.default_model
-            return model
+            if model in self.model_names:
+                return model
+            logger.warning("Model not found, using default", requested=model, fallback=self.default_model)
+            return self.default_model
         return self.default_model
 
 

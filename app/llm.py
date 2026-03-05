@@ -37,11 +37,12 @@ async def call_completion(router, model, messages, **kwargs) -> tuple:
     start = time.monotonic()
     response = await router.acompletion(model=model, messages=messages, **kwargs)
     latency_ms = int((time.monotonic() - start) * 1000)
+    actual = response.model or model
     metadata = {
         "requested_model": model,
-        "actual_model": response.model or model,
+        "actual_model": actual,
         "retry_count": 0,
-        "fallback_used": (response.model or model) != model,
+        "fallback_used": actual != model,
         "latency_ms": latency_ms,
     }
     return response, metadata
