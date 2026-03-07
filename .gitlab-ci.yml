@@ -73,7 +73,7 @@ build:
 
       echo "==> Updating ${SWARM_SERVICE} → ${IMAGE}"
 
-      SERVICE_JSON=$(curl -sf \
+      SERVICE_JSON=$(curl -sfk \
         -H "X-API-Key: ${PORTAINER_API_TOKEN}" \
         "${API}/services" \
         | jq ".[] | select(.Spec.Name==\"${SWARM_SERVICE}\")")
@@ -96,7 +96,7 @@ build:
       QUERY="version=${VERSION}"
       [ -n "${PORTAINER_REGISTRY_ID:-}" ] && QUERY="${QUERY}&registryId=${PORTAINER_REGISTRY_ID}"
 
-      HTTP_CODE=$(curl -s -o /tmp/deploy_response.json -w "%{http_code}" \
+      HTTP_CODE=$(curl -sk -o /tmp/deploy_response.json -w "%{http_code}" \
         -X POST \
         -H "X-API-Key: ${PORTAINER_API_TOKEN}" \
         -H "Content-Type: application/json" \
