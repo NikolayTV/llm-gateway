@@ -1,0 +1,147 @@
+# =============================================================================
+# InstaAI — GitLab CI/CD Pipeline (per-service repo, Portainer API deploy)
+# =============================================================================
+# Branch strategy:
+#   develop  → build + auto-deploy to dev   stack (supports socat overrides)
+#   staging  → build + auto-deploy to stage stack (for QA / team testing)
+#   main     → build + manual deploy to prod stack
+#
+# Group-level CI/CD variables (gitlab.com/instaai → Settings → CI/CD → Variables):
+#   REGISTRY_USER           — Docker registry username
+#   REGISTRY_PASSWORD       — Docker registry password (masked)
+#   PORTAINER_URL           — Portainer base URL (e.g. https://portainer.wbcheap.ru)
+#   PORTAINER_API_TOKEN     — Portainer API access token (masked)
+#   PORTAINER_ENDPOINT_ID   — Portainer environment/endpoint ID (usually "1")
+#   PORTAINER_REGISTRY_ID   — Portainer registry ID for pulling private images
+#
+# Optional project-level overrides:
+#   SERVICE_NAME  — Swarm service name if different from CI_PROJECT_NAME
+#   IMAGE_SUFFIX  — Image name suffix if different from CI_PROJECT_NAME
+# =============================================================================
+
+variables:
+  REGISTRY: reg.wbcheap.ru
+  DOCKER_BUILDKIT: "1"
+  DOCKER_TLS_CERTDIR: "/certs"
+
+stages:
+  - build
+  - deploy
+
+# =============================================================================
+# Build
+# =============================================================================
+build:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  before_script:
+    - docker login -u "$REGISTRY_USER" -p "$REGISTRY_PASSWORD" "$REGISTRY"
+  script:
+    - |
+      IMAGE="${REGISTRY}/instaai-${IMAGE_SUFFIX:-${CI_PROJECT_NAME}}"
+      TAG="${CI_COMMIT_REF_SLUG}-${CI_COMMIT_SHORT_SHA}"
+      BRANCH_TAG="${CI_COMMIT_REF_SLUG}-latest"
+
+      echo "Building ${IMAGE}:${TAG}"
+      docker build --pull \
+        -t "${IMAGE}:${TAG}" \
+        -t "${IMAGE}:${BRANCH_TAG}" \
+        .
+      docker push "${IMAGE}:${TAG}"
+      docker push "${IMAGE}:${BRANCH_TAG}"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == "staging"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# =============================================================================
+# Deploy via Portainer API
+# =============================================================================
+.deploy:
+  stage: deploy
+  image: alpine:3.21
+  before_script:
+    - apk add --no-cache curl jq
+  script:
+    - |
+      SVC="${SERVICE_NAME:-${CI_PROJECT_NAME}}"
+      IMAGE="${REGISTRY}/instaai-${IMAGE_SUFFIX:-${CI_PROJECT_NAME}}:${CI_COMMIT_REF_SLUG}-${CI_COMMIT_SHORT_SHA}"
+      SWARM_SERVICE="${STACK_NAME}_${SVC}"
+      API="${PORTAINER_URL}/api/endpoints/${PORTAINER_ENDPOINT_ID}/docker"
+
+      echo "==> Updating ${SWARM_SERVICE} → ${IMAGE}"
+
+      SERVICE_JSON=$(curl -sf \
+        -H "X-API-Key: ${PORTAINER_API_TOKEN}" \
+        "${API}/services" \
+        | jq ".[] | select(.Spec.Name==\"${SWARM_SERVICE}\")")
+
+      SERVICE_ID=$(echo "$SERVICE_JSON" | jq -r '.ID')
+      VERSION=$(echo "$SERVICE_JSON" | jq '.Version.Index')
+
+      if [ -z "$SERVICE_ID" ] || [ "$SERVICE_ID" = "null" ]; then
+        echo "ERROR: service '${SWARM_SERVICE}' not found in Portainer"
+        exit 1
+      fi
+
+      echo "    Service ID: ${SERVICE_ID}, version: ${VERSION}"
+
+      SPEC=$(echo "$SERVICE_JSON" | jq --arg img "$IMAGE" \
+        '.Spec
+         | .TaskTemplate.ContainerSpec.Image = $img
+         | .TaskTemplate.ForceUpdate += 1')
+
+      QUERY="version=${VERSION}"
+      [ -n "${PORTAINER_REGISTRY_ID:-}" ] && QUERY="${QUERY}&registryId=${PORTAINER_REGISTRY_ID}"
+
+      HTTP_CODE=$(curl -s -o /tmp/deploy_response.json -w "%{http_code}" \
+        -X POST \
+        -H "X-API-Key: ${PORTAINER_API_TOKEN}" \
+        -H "Content-Type: application/json" \
+        -d "$SPEC" \
+        "${API}/services/${SERVICE_ID}/update?${QUERY}")
+
+      if [ "$HTTP_CODE" -ne 200 ]; then
+        echo "ERROR: deploy failed (HTTP ${HTTP_CODE}):"
+        cat /tmp/deploy_response.json
+        exit 1
+      fi
+
+      echo "==> Successfully deployed ${SWARM_SERVICE}"
+
+# =============================================================================
+# Deploy Jobs
+# =============================================================================
+deploy:dev:
+  extends: .deploy
+  variables:
+    STACK_NAME: instaai-dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+  environment:
+    name: dev
+    url: https://dev.replybuddy.io
+
+deploy:stage:
+  extends: .deploy
+  variables:
+    STACK_NAME: instaai-stage
+  rules:
+    - if: $CI_COMMIT_BRANCH == "staging"
+  environment:
+    name: stage
+    url: https://stage.replybuddy.io
+
+deploy:prod:
+  extends: .deploy
+  variables:
+    STACK_NAME: instaai-prod
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+      allow_failure: false
+  environment:
+    name: production
+    url: https://replybuddy.io
