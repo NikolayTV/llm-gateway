@@ -16,11 +16,11 @@ from app.telemetry import init_tracing
 setup_logging(level=config.settings.log_level, fmt=config.settings.log_format)
 logger = structlog.get_logger()
 
+init_tracing()
+
 
 @asynccontextmanager
 async def lifespan(app: fastapi.FastAPI):
-    init_tracing()
-
     gateway_config = config.load_config()
     logger.info("Config loaded", models=len(gateway_config.models))
 
