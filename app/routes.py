@@ -13,6 +13,7 @@ router = APIRouter(prefix="/v1")
 class EmbeddingRequest(BaseModel):
     input: str | list[str]
     model: str | None = None
+    dimensions: int = 1536
 
 
 class ChatCompletionRequest(BaseModel):
@@ -83,7 +84,7 @@ async def embeddings(
     model = config.resolve_model(model=body.model)
 
     try:
-        response, metadata = await llm.call_embedding(llm_router, model, body.input)
+        response, metadata = await llm.call_embedding(llm_router, model, body.input, dimensions=body.dimensions)
         asyncio.create_task(usage.record_usage(pool, ctx, metadata, response=response))
         return response.model_dump()
     except Exception as e:

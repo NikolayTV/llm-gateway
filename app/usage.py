@@ -54,7 +54,7 @@ async def record_usage(
         completion_tokens = getattr(usage, "completion_tokens", None)
         total_tokens = getattr(usage, "total_tokens", None)
         try:
-            cost_usd = float(litellm.completion_cost(completion_response=response))
+            cost_usd = float(litellm.completion_cost(completion_response=response, model=metadata.get("requested_model")))
         except Exception as e:
             logger.debug("Could not compute cost", model=getattr(response, "model", "?"), error=str(e))
 

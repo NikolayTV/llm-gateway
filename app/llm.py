@@ -49,9 +49,9 @@ async def call_completion(router, model, messages, **kwargs) -> tuple:
     return response, metadata
 
 
-async def call_embedding(router, model, input_data) -> tuple:
+async def call_embedding(router, model, input_data, **kwargs) -> tuple:
     start = time.monotonic()
-    response = await router.aembedding(model=model, input=input_data)
+    response = await router.aembedding(model=model, input=input_data, **kwargs)
     latency_ms = int((time.monotonic() - start) * 1000)
     hidden = getattr(response, "_hidden_params", {}) or {}
     model_group = hidden.get("model_group", model)
