@@ -42,21 +42,22 @@ async def record_usage(
     metadata: dict,
     response=None,
     error: str | None = None,
+    cost_usd: float | None = None,
 ) -> None:
     prompt_tokens = None
     completion_tokens = None
     total_tokens = None
-    cost_usd = None
 
     if response and hasattr(response, "usage") and response.usage:
-        usage = response.usage
-        prompt_tokens = getattr(usage, "prompt_tokens", None)
-        completion_tokens = getattr(usage, "completion_tokens", None)
-        total_tokens = getattr(usage, "total_tokens", None)
-        try:
-            cost_usd = float(litellm.completion_cost(completion_response=response, model=metadata.get("requested_model")))
-        except Exception as e:
-            logger.debug("Could not compute cost", model=getattr(response, "model", "?"), error=str(e))
+        u = response.usage
+        prompt_tokens = getattr(u, "prompt_tokens", None)
+        completion_tokens = getattr(u, "completion_tokens", None)
+        total_tokens = getattr(u, "total_tokens", None)
+        if cost_usd is None:
+            try:
+                cost_usd = float(litellm.completion_cost(completion_response=response, model=metadata.get("requested_model")))
+            except Exception as e:
+                logger.debug("Could not compute cost", model=getattr(response, "model", "?"), error=str(e))
 
     data = {
         "service": context.service or "unspecified",

@@ -7,6 +7,8 @@ sse-starlette
 httpx
 pydantic-settings
 structlog
+groq>=1.0.0
+python-multipart
 opentelemetry-sdk>=1.30.0
 opentelemetry-exporter-otlp-proto-grpc>=1.30.0
 opentelemetry-instrumentation-httpx>=0.51b0

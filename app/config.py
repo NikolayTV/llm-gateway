@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://llmgw:llmgw@localhost:5434/llmgw"
     api_token: str = "change-me"
     admin_secret: str | None = None
+    groq_api_key: str = ""
     host: str = "0.0.0.0"
     port: int = 8090
     log_level: str = "INFO"
