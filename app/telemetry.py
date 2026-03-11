@@ -32,8 +32,8 @@ def init_tracing() -> None:
     ]))
 
     try:
-        from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentation
-        HTTPXClientInstrumentation().instrument()
+        from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+        HTTPXClientInstrumentor().instrument()
     except ImportError:
         logger.warning("opentelemetry-instrumentation-httpx not installed, skipping httpx instrumentation")
 

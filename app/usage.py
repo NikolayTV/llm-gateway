@@ -55,15 +55,11 @@ async def record_usage(
         total_tokens = getattr(usage, "total_tokens", None)
         try:
             cost_usd = float(litellm.completion_cost(completion_response=response))
-        except Exception:
-            pass
-
-    if not context.service:
-        logger.warning("Skipping usage write: missing X-Service header", request_id=metadata.get("request_id"))
-        return
+        except Exception as e:
+            logger.debug("Could not compute cost", model=getattr(response, "model", "?"), error=str(e))
 
     data = {
-        "service": context.service,
+        "service": context.service or "unspecified",
         "account_id": context.account_id,
         "user_id": context.user_id,
         "task_type": context.task_type,

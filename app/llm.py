@@ -37,12 +37,13 @@ async def call_completion(router, model, messages, **kwargs) -> tuple:
     start = time.monotonic()
     response = await router.acompletion(model=model, messages=messages, **kwargs)
     latency_ms = int((time.monotonic() - start) * 1000)
-    actual = response.model or model
+    hidden = getattr(response, "_hidden_params", {}) or {}
+    model_group = hidden.get("model_group", model)
     metadata = {
         "requested_model": model,
-        "actual_model": actual,
+        "actual_model": model_group,
         "retry_count": 0,
-        "fallback_used": actual != model,
+        "fallback_used": model_group != model,
         "latency_ms": latency_ms,
     }
     return response, metadata
@@ -52,12 +53,13 @@ async def call_embedding(router, model, input_data) -> tuple:
     start = time.monotonic()
     response = await router.aembedding(model=model, input=input_data)
     latency_ms = int((time.monotonic() - start) * 1000)
-    actual = getattr(response, "model", None) or model
+    hidden = getattr(response, "_hidden_params", {}) or {}
+    model_group = hidden.get("model_group", model)
     metadata = {
         "requested_model": model,
-        "actual_model": actual,
+        "actual_model": model_group,
         "retry_count": 0,
-        "fallback_used": actual != model,
+        "fallback_used": model_group != model,
         "latency_ms": latency_ms,
     }
     return response, metadata

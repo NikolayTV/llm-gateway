@@ -63,3 +63,7 @@ async def health():
 
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 FastAPIInstrumentor.instrument_app(app)
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=config.settings.host, port=config.settings.port)
