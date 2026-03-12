@@ -1,6 +1,6 @@
 fastapi
 uvicorn[standard]
-litellm
+litellm>=1.82.1
 asyncpg
 pyyaml
 sse-starlette
