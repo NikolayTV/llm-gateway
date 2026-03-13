@@ -48,3 +48,21 @@ def test_resolve_model_unknown_falls_back(tmp_path):
     from app.config import load_config
     cfg = load_config(cfg_file)
     assert cfg.resolve_model(model="nonexistent") == "deepseek/deepseek-chat"
+
+
+def test_load_config_parses_deployment_extra_body(tmp_path):
+    cfg_file = tmp_path / "models.yaml"
+    cfg_file.write_text(yaml.dump({
+        "default_model": "openrouter/qwen/qwen3-embedding-4b",
+        "models": [{"name": "openrouter/qwen/qwen3-embedding-4b", "deployments": [
+            {
+                "provider": "openrouter",
+                "model": "openrouter/qwen/qwen3-embedding-4b",
+                "api_key_env": "OPENROUTER_API_KEY",
+                "extra_body": {"provider": {"order": ["nebius"]}},
+            }
+        ]}],
+    }))
+    from app.config import load_config
+    cfg = load_config(cfg_file)
+    assert cfg.models[0].deployments[0].extra_body == {"provider": {"order": ["nebius"]}}

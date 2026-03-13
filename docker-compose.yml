@@ -1,6 +1,6 @@
 services:
   llm-gateway:
-    image: reg.wbcheap.ru/instaai-llm-gateway:v1.1.1-dev
+    image: reg.wbcheap.ru/instaai-llm-gateway:v1.1.2-dev
     build: .
     ports:
       - "8090:8090"

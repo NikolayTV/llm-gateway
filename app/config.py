@@ -25,6 +25,7 @@ class Deployment(BaseModel):
     provider: str
     model: str
     api_key_env: str
+    extra_body: dict = {}
 
 
 class ModelConfig(BaseModel):

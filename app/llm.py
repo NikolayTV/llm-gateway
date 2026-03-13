@@ -17,12 +17,15 @@ def init_router(config: GatewayConfig) -> litellm.router.Router:
     model_list = []
     for model in config.models:
         for deployment in model.deployments:
+            litellm_params = {
+                "model": deployment.model,
+                "api_key": os.environ.get(deployment.api_key_env, ""),
+            }
+            if deployment.extra_body:
+                litellm_params["extra_body"] = deployment.extra_body
             model_list.append({
                 "model_name": model.name,
-                "litellm_params": {
-                    "model": deployment.model,
-                    "api_key": os.environ.get(deployment.api_key_env, ""),
-                }
+                "litellm_params": litellm_params,
             })
     fallbacks = [{k: v} for k, v in config.fallbacks.items()]
     return litellm.router.Router(
