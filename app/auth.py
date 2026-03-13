@@ -12,7 +12,7 @@ logger = structlog.get_logger()
 @dataclass
 class RequestContext:
     service: str | None = None
-    account_id: str | None = None
+    agent_id: str | None = None
     user_id: str | None = None
     task_type: str | None = None
 
@@ -33,7 +33,7 @@ async def get_request_context(request: Request) -> RequestContext:
 
     return RequestContext(
         service=request.headers.get("X-Service"),
-        account_id=request.headers.get("X-Account-Id"),
+        agent_id=request.headers.get("X-Agent-Id"),
         user_id=request.headers.get("X-User-Id"),
         task_type=request.headers.get("X-Task-Type"),
     )

@@ -10,14 +10,14 @@ async def write_usage(pool: asyncpg.Pool, data: dict) -> None:
         await pool.execute(
             """
             INSERT INTO usage_events (
-                service, account_id, user_id, task_type,
+                service, agent_id, user_id, task_type,
                 requested_model, actual_model, fallback_used, retry_count,
                 status, prompt_tokens, completion_tokens, total_tokens,
                 cost_usd, latency_ms, error_message
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
             """,
             data.get("service"),
-            data.get("account_id"),
+            data.get("agent_id"),
             data.get("user_id"),
             data.get("task_type"),
             data.get("requested_model"),
@@ -61,7 +61,7 @@ async def record_usage(
 
     data = {
         "service": context.service or "unspecified",
-        "account_id": context.account_id,
+        "agent_id": context.agent_id,
         "user_id": context.user_id,
         "task_type": context.task_type,
         "status": "error" if error else "success",

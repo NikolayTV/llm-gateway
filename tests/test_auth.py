@@ -21,13 +21,13 @@ async def test_valid_token(mock_settings):
         "headers": [
             (b"authorization", b"Bearer test-token-abc"),
             (b"x-service", b"ai_assistant"),
-            (b"x-account-id", b"acc_1"),
+            (b"x-agent-id", b"acc_1"),
         ],
     }
     request = Request(scope)
     ctx = await get_request_context(request)
     assert ctx.service == "ai_assistant"
-    assert ctx.account_id == "acc_1"
+    assert ctx.agent_id == "acc_1"
     assert ctx.user_id is None
 
 

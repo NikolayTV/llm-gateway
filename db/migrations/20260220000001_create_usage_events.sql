@@ -9,7 +9,7 @@ CREATE TYPE model_type AS ENUM (
 CREATE TABLE usage_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     service service_type NOT NULL,
-    account_id VARCHAR,
+    agent_id VARCHAR,
     user_id VARCHAR,
     task_type VARCHAR,
     requested_model model_type NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE usage_events (
 );
 
 CREATE INDEX idx_usage_service_created ON usage_events (service, created_at);
-CREATE INDEX idx_usage_account_created ON usage_events (account_id, created_at);
+CREATE INDEX idx_usage_agent_created ON usage_events (agent_id, created_at);
 
 -- migrate:down
 DROP TABLE IF EXISTS usage_events;
