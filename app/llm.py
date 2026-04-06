@@ -11,6 +11,7 @@ from app.config import GatewayConfig
 logger = structlog.get_logger()
 
 litellm.suppress_debug_info = True
+litellm.modify_params = True
 
 
 def init_router(config: GatewayConfig) -> litellm.router.Router:
