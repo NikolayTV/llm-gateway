@@ -1,11 +1,11 @@
+ARG DBMATE_VERSION=v2.33.0
+FROM ghcr.io/amacneil/dbmate:${DBMATE_VERSION} AS dbmate
+
 FROM python:3.12-slim AS builder
 
 WORKDIR /build
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && curl -fsSL -o /usr/local/bin/dbmate https://github.com/amacneil/dbmate/releases/latest/download/dbmate-linux-amd64 \
-    && chmod +x /usr/local/bin/dbmate \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=dbmate /usr/local/bin/dbmate /usr/local/bin/dbmate
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir --user -r requirements.txt
