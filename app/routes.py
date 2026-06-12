@@ -38,7 +38,7 @@ async def chat_completions(
     pool = request.app.state.db_pool
     config = request.app.state.gateway_config
 
-    model = config.resolve_model(model=body.model)
+    model = config.resolve_model(model=body.model, task_type=ctx.task_type, messages=body.messages)
 
     kwargs = {}
     if body.response_format:
@@ -83,7 +83,7 @@ async def embeddings(
     pool = request.app.state.db_pool
     config = request.app.state.gateway_config
 
-    model = config.resolve_model(model=body.model)
+    model = config.resolve_model(model=body.model, task_type=ctx.task_type)
 
     try:
         response, metadata = await llm.call_embedding(llm_router, model, body.input, dimensions=body.dimensions)

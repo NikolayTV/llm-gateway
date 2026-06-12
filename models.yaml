@@ -49,8 +49,12 @@ models:
           provider:
             order: ["nebius"]
 
+tasks:
+  multimodal: "openrouter/google/gemini-3-flash-preview"
+  multimodal_describe: "openrouter/google/gemini-3-flash-preview"
+  router: "deepseek/deepseek-chat"
+
 fallbacks:
-  deepseek/deepseek-chat: ["openrouter/google/gemini-3-flash-preview"]
   deepseek/deepseek-reasoner: ["deepseek/deepseek-chat"]
 
 retry:

@@ -109,9 +109,12 @@ Filters: `service`, `account_id`, `from_date`, `to_date`, `limit` (max 1000).
 
 Configured in `models.yaml`. The gateway resolves which model to use in this order:
 
-1. Explicit `model` field in request body (highest priority)
-2. `X-Task-Type` header mapped via `tasks:` in YAML
-3. `default_model` from YAML (deepseek-chat)
+1. Vision content in `messages` (`image_url` / `image` parts) → `tasks.multimodal` (or `tasks.vision`) — overrides explicit `model` because DeepSeek API models are text-only
+2. Explicit `model` field in request body (known logical model name)
+3. `X-Task-Type` header mapped via `tasks:` in YAML (e.g. `multimodal_describe`)
+4. `default_model` from YAML (`deepseek/deepseek-chat`)
+
+DeepSeek chat models (`deepseek-chat`, `deepseek-v4-*`) are **text-only** on the official API. Image understanding is routed to `openrouter/google/gemini-3-flash-preview` via task/vision routing — not via LiteLLM fallback on DeepSeek errors.
 
 ## Adding Models or Services
 

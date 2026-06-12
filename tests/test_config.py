@@ -50,6 +50,61 @@ def test_resolve_model_unknown_falls_back(tmp_path):
     assert cfg.resolve_model(model="nonexistent") == "deepseek/deepseek-chat"
 
 
+def test_resolve_model_task_type(tmp_path):
+    cfg_file = tmp_path / "models.yaml"
+    cfg_file.write_text(yaml.dump({
+        "default_model": "deepseek/deepseek-chat",
+        "tasks": {"multimodal_describe": "openrouter/google/gemini-3-flash-preview"},
+        "models": [
+            {"name": "deepseek/deepseek-chat", "deployments": [
+                {"provider": "deepseek", "model": "deepseek/deepseek-chat", "api_key_env": "DEEPSEEK_API_KEY"}
+            ]},
+            {"name": "openrouter/google/gemini-3-flash-preview", "deployments": [
+                {"provider": "openrouter", "model": "openrouter/google/gemini-3-flash-preview", "api_key_env": "OPENROUTER_API_KEY"}
+            ]},
+        ],
+    }))
+    from app.config import load_config
+    cfg = load_config(cfg_file)
+    assert cfg.resolve_model(task_type="multimodal_describe") == "openrouter/google/gemini-3-flash-preview"
+    assert cfg.resolve_model(task_type="unknown") == "deepseek/deepseek-chat"
+
+
+def test_resolve_model_vision_content(tmp_path):
+    cfg_file = tmp_path / "models.yaml"
+    cfg_file.write_text(yaml.dump({
+        "default_model": "deepseek/deepseek-chat",
+        "tasks": {"multimodal": "openrouter/google/gemini-3-flash-preview"},
+        "models": [
+            {"name": "deepseek/deepseek-chat", "deployments": [
+                {"provider": "deepseek", "model": "deepseek/deepseek-chat", "api_key_env": "DEEPSEEK_API_KEY"}
+            ]},
+            {"name": "openrouter/google/gemini-3-flash-preview", "deployments": [
+                {"provider": "openrouter", "model": "openrouter/google/gemini-3-flash-preview", "api_key_env": "OPENROUTER_API_KEY"}
+            ]},
+        ],
+    }))
+    from app.config import load_config
+    cfg = load_config(cfg_file)
+    messages = [{
+        "role": "user",
+        "content": [
+            {"type": "text", "text": "what is this?"},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,abc"}},
+        ],
+    }]
+    assert cfg.resolve_model(model="deepseek/deepseek-chat", messages=messages) == "openrouter/google/gemini-3-flash-preview"
+
+
+def test_messages_have_vision_content():
+    from app.config import messages_have_vision_content
+    assert messages_have_vision_content([{"role": "user", "content": "hello"}]) is False
+    assert messages_have_vision_content([{
+        "role": "user",
+        "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,x"}}],
+    }]) is True
+
+
 def test_load_config_parses_deployment_extra_body(tmp_path):
     cfg_file = tmp_path / "models.yaml"
     cfg_file.write_text(yaml.dump({

@@ -41,6 +41,7 @@ class RetryConfig(BaseModel):
 class GatewayConfig(BaseModel):
     default_model: str
     models: list[ModelConfig]
+    tasks: dict[str, str] = {}
     fallbacks: dict[str, list[str]] = {}
     retry: RetryConfig = RetryConfig()
 
@@ -48,13 +49,40 @@ class GatewayConfig(BaseModel):
     def model_names(self) -> set[str]:
         return {m.name for m in self.models}
 
-    def resolve_model(self, model: str | None = None) -> str:
+    def resolve_model(
+        self,
+        model: str | None = None,
+        task_type: str | None = None,
+        messages: list[dict] | None = None,
+    ) -> str:
+        if messages and messages_have_vision_content(messages):
+            vision_model = self.tasks.get("multimodal") or self.tasks.get("vision")
+            if vision_model and vision_model in self.model_names:
+                return vision_model
+
         if model:
             if model in self.model_names:
                 return model
-            logger.warning("Model not found, using default", requested=model, fallback=self.default_model)
-            return self.default_model
+            logger.warning("Model not found, falling back to routing rules", requested=model)
+
+        if task_type and task_type in self.tasks:
+            task_model = self.tasks[task_type]
+            if task_model in self.model_names:
+                return task_model
+            logger.warning("Task model not found", task_type=task_type, requested=task_model)
+
         return self.default_model
+
+
+def messages_have_vision_content(messages: list[dict]) -> bool:
+    for msg in messages:
+        content = msg.get("content")
+        if not isinstance(content, list):
+            continue
+        for part in content:
+            if isinstance(part, dict) and part.get("type") in ("image_url", "image"):
+                return True
+    return False
 
 
 def load_config(path: Path = Path("models.yaml")) -> GatewayConfig:
