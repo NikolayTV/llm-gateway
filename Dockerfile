@@ -1,4 +1,4 @@
-ARG DBMATE_VERSION=v2.33.0
+ARG DBMATE_VERSION=2.33.0
 FROM ghcr.io/amacneil/dbmate:${DBMATE_VERSION} AS dbmate
 
 FROM python:3.12-slim AS builder
