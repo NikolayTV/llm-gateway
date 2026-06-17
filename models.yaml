@@ -1,22 +1,61 @@
-default_model: "deepseek/deepseek-chat"
+default_model: "deepseek/deepseek-v4-flash"
 
 models:
+  - name: "deepseek/deepseek-v4-flash"
+    deployments:
+      - provider: deepseek
+        model: deepseek/deepseek-v4-flash
+        api_key_env: DEEPSEEK_API_KEY
+        extra_body:
+          thinking:
+            type: disabled
+      - provider: openrouter
+        model: openrouter/deepseek/deepseek-v4-flash
+        api_key_env: OPENROUTER_API_KEY
+
+  - name: "deepseek/deepseek-v4-flash-thinking"
+    deployments:
+      - provider: deepseek
+        model: deepseek/deepseek-v4-flash
+        api_key_env: DEEPSEEK_API_KEY
+        extra_body:
+          thinking:
+            type: enabled
+      - provider: openrouter
+        model: openrouter/deepseek/deepseek-v4-flash
+        api_key_env: OPENROUTER_API_KEY
+
+  - name: "deepseek/deepseek-v4-pro"
+    deployments:
+      - provider: deepseek
+        model: deepseek/deepseek-v4-pro
+        api_key_env: DEEPSEEK_API_KEY
+      - provider: openrouter
+        model: openrouter/deepseek/deepseek-v4-pro
+        api_key_env: OPENROUTER_API_KEY
+
   - name: "deepseek/deepseek-chat"
     deployments:
       - provider: deepseek
-        model: deepseek/deepseek-chat
+        model: deepseek/deepseek-v4-flash
         api_key_env: DEEPSEEK_API_KEY
+        extra_body:
+          thinking:
+            type: disabled
       - provider: openrouter
-        model: openrouter/deepseek/deepseek-chat
+        model: openrouter/deepseek/deepseek-v4-flash
         api_key_env: OPENROUTER_API_KEY
 
   - name: "deepseek/deepseek-reasoner"
     deployments:
       - provider: deepseek
-        model: deepseek/deepseek-reasoner
+        model: deepseek/deepseek-v4-flash
         api_key_env: DEEPSEEK_API_KEY
+        extra_body:
+          thinking:
+            type: enabled
       - provider: openrouter
-        model: openrouter/deepseek/deepseek-reasoner
+        model: openrouter/deepseek/deepseek-v4-flash
         api_key_env: OPENROUTER_API_KEY
 
   - name: "openrouter/google/gemini-3-flash-preview"
@@ -52,9 +91,11 @@ models:
 tasks:
   multimodal: "openrouter/google/gemini-3-flash-preview"
   multimodal_describe: "openrouter/google/gemini-3-flash-preview"
-  router: "deepseek/deepseek-chat"
+  router: "deepseek/deepseek-v4-flash"
 
 fallbacks:
+  deepseek/deepseek-v4-flash-thinking: ["deepseek/deepseek-v4-flash"]
+  deepseek/deepseek-v4-pro: ["deepseek/deepseek-v4-flash"]
   deepseek/deepseek-reasoner: ["deepseek/deepseek-chat"]
 
 retry:

@@ -1,3 +1,5 @@
+import copy
+import json
 import os
 import time
 from collections.abc import AsyncGenerator
@@ -37,7 +39,36 @@ def init_router(config: GatewayConfig) -> litellm.router.Router:
     )
 
 
+def _uses_deepseek_json_object(model: str) -> bool:
+    return "deepseek" in model.lower()
+
+
+def prepare_completion(model: str, messages: list[dict], kwargs: dict) -> tuple[list[dict], dict]:
+    response_format = kwargs.get("response_format")
+    if not response_format or response_format.get("type") != "json_schema":
+        return messages, kwargs
+    if not _uses_deepseek_json_object(model):
+        return messages, kwargs
+
+    json_schema = response_format.get("json_schema") or {}
+    schema = json_schema.get("schema") or json_schema
+    adapted = dict(kwargs)
+    adapted["response_format"] = {"type": "json_object"}
+    return _inject_json_schema_prompt(messages, schema), adapted
+
+
+def _inject_json_schema_prompt(messages: list[dict], schema: dict) -> list[dict]:
+    messages = copy.deepcopy(messages)
+    instruction = f"Respond in valid JSON matching this json schema:\n{json.dumps(schema)}"
+    if messages and messages[0].get("role") == "system" and isinstance(messages[0].get("content"), str):
+        messages[0]["content"] += f"\n{instruction}"
+    else:
+        messages.insert(0, {"role": "system", "content": instruction})
+    return messages
+
+
 async def call_completion(router, model, messages, **kwargs) -> tuple:
+    messages, kwargs = prepare_completion(model, messages, kwargs)
     start = time.monotonic()
     response = await router.acompletion(model=model, messages=messages, **kwargs)
     latency_ms = int((time.monotonic() - start) * 1000)
@@ -70,6 +101,7 @@ async def call_embedding(router, model, input_data, **kwargs) -> tuple:
 
 
 async def stream_completion(router, model, messages, **kwargs) -> AsyncGenerator:
+    messages, kwargs = prepare_completion(model, messages, kwargs)
     start = time.monotonic()
     response = await router.acompletion(model=model, messages=messages, stream=True, **kwargs)
     async for chunk in response:

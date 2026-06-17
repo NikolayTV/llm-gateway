@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from app.config import Deployment, GatewayConfig, ModelConfig
-from app.llm import init_router
+from app.llm import init_router, prepare_completion
 
 
 def test_init_router_passes_deployment_extra_body():
@@ -27,3 +27,58 @@ def test_init_router_passes_deployment_extra_body():
 
     kwargs = router_cls.call_args.kwargs
     assert kwargs["model_list"][0]["litellm_params"]["extra_body"] == {"provider": {"order": ["nebius"]}}
+
+
+def test_prepare_completion_maps_json_schema_to_json_object_for_deepseek():
+    messages = [{"role": "user", "content": "Hello"}]
+    kwargs = {
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "ReasonedResponse",
+                "schema": {"type": "object", "properties": {"message": {"type": "string"}}},
+            },
+        }
+    }
+
+    adapted_messages, adapted_kwargs = prepare_completion("deepseek/deepseek-v4-flash", messages, kwargs)
+
+    assert adapted_kwargs["response_format"] == {"type": "json_object"}
+    assert adapted_messages[0]["role"] == "system"
+    assert "json schema" in adapted_messages[0]["content"].lower()
+    assert '"message"' in adapted_messages[0]["content"]
+    assert adapted_messages[1] == messages[0]
+
+
+def test_prepare_completion_keeps_json_schema_for_non_deepseek():
+    messages = [{"role": "system", "content": "You are helpful"}, {"role": "user", "content": "Hi"}]
+    kwargs = {
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "Out", "schema": {"type": "object"}},
+        }
+    }
+
+    adapted_messages, adapted_kwargs = prepare_completion(
+        "openrouter/google/gemini-3-flash-preview", messages, kwargs
+    )
+
+    assert adapted_kwargs == kwargs
+    assert adapted_messages == messages
+
+
+def test_prepare_completion_appends_schema_to_existing_system_prompt():
+    messages = [{"role": "system", "content": "Base prompt"}, {"role": "user", "content": "Hi"}]
+    kwargs = {
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"schema": {"type": "object", "properties": {"answer": {"type": "string"}}}},
+        }
+    }
+
+    adapted_messages, adapted_kwargs = prepare_completion("deepseek/deepseek-v4-flash-thinking", messages, kwargs)
+
+    assert adapted_kwargs["response_format"] == {"type": "json_object"}
+    assert adapted_messages[0]["content"].startswith("Base prompt")
+    assert "json schema" in adapted_messages[0]["content"].lower()
+    assert adapted_messages[1:] == messages[1:]

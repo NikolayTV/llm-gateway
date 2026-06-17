@@ -1,6 +1,23 @@
 import yaml
 
 
+def test_load_production_models_yaml():
+    from pathlib import Path
+    from app.config import load_config
+
+    cfg = load_config(Path(__file__).resolve().parents[1] / "models.yaml")
+    assert cfg.default_model == "deepseek/deepseek-v4-flash"
+    assert "deepseek/deepseek-v4-flash" in cfg.model_names
+    assert "deepseek/deepseek-v4-pro" in cfg.model_names
+    assert "deepseek/deepseek-chat" in cfg.model_names
+
+    thinking = next(m for m in cfg.models if m.name == "deepseek/deepseek-v4-flash-thinking")
+    assert thinking.deployments[0].extra_body == {"thinking": {"type": "enabled"}}
+
+    flash = next(m for m in cfg.models if m.name == "deepseek/deepseek-v4-flash")
+    assert flash.deployments[0].extra_body == {"thinking": {"type": "disabled"}}
+
+
 def test_load_config_parses_models(tmp_path):
     cfg_file = tmp_path / "models.yaml"
     cfg_file.write_text(yaml.dump({
