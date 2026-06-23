@@ -24,6 +24,8 @@ def init_router(config: GatewayConfig) -> litellm.router.Router:
                 "model": deployment.model,
                 "api_key": os.environ.get(deployment.api_key_env, ""),
             }
+            if deployment.api_base:
+                litellm_params["api_base"] = deployment.api_base
             if deployment.extra_body:
                 litellm_params["extra_body"] = deployment.extra_body
             model_list.append({

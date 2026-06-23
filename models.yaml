@@ -88,15 +88,60 @@ models:
           provider:
             order: ["nebius"]
 
+  - name: "minimax/MiniMax-M3"
+    deployments:
+      - provider: minimax
+        model: minimax/MiniMax-M3
+        api_key_env: MINMAX_API_KEY
+        api_base: https://api.minimax.io/v1
+        extra_body:
+          thinking:
+            type: adaptive
+
+  - name: "minimax/MiniMax-M2.7"
+    deployments:
+      - provider: minimax
+        model: minimax/MiniMax-M2.7
+        api_key_env: MINMAX_API_KEY
+        api_base: https://api.minimax.io/v1
+
+  - name: "minimax/MiniMax-M2.7-highspeed"
+    deployments:
+      - provider: minimax
+        model: minimax/MiniMax-M2.7-highspeed
+        api_key_env: MINMAX_API_KEY
+        api_base: https://api.minimax.io/v1
+
+  - name: "minimax/image-01"
+    deployments:
+      - provider: minimax
+        model: image-01
+        api_key_env: MINMAX_API_KEY
+
+  - name: "minimax/speech-2.8-hd"
+    deployments:
+      - provider: minimax
+        model: speech-2.8-hd
+        api_key_env: MINMAX_API_KEY
+
+  - name: "minimax/speech-2.8-turbo"
+    deployments:
+      - provider: minimax
+        model: speech-2.8-turbo
+        api_key_env: MINMAX_API_KEY
+
 tasks:
-  multimodal: "openrouter/google/gemini-3-flash-preview"
-  multimodal_describe: "openrouter/google/gemini-3-flash-preview"
+  multimodal: "minimax/MiniMax-M3"
+  multimodal_describe: "minimax/MiniMax-M3"
+  image_generation: "minimax/image-01"
+  tts: "minimax/speech-2.8-turbo"
   router: "deepseek/deepseek-v4-flash"
 
 fallbacks:
   deepseek/deepseek-v4-flash-thinking: ["deepseek/deepseek-v4-flash"]
   deepseek/deepseek-v4-pro: ["deepseek/deepseek-v4-flash"]
   deepseek/deepseek-reasoner: ["deepseek/deepseek-chat"]
+  minimax/MiniMax-M3: ["openrouter/google/gemini-3-flash-preview"]
 
 retry:
   max_retries: 3

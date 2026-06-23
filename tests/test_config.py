@@ -14,6 +14,13 @@ def test_load_production_models_yaml():
     thinking = next(m for m in cfg.models if m.name == "deepseek/deepseek-v4-flash-thinking")
     assert thinking.deployments[0].extra_body == {"thinking": {"type": "enabled"}}
 
+    m3 = next(m for m in cfg.models if m.name == "minimax/MiniMax-M3")
+    assert m3.deployments[0].api_base == "https://api.minimax.io/v1"
+    assert m3.deployments[0].extra_body == {"thinking": {"type": "adaptive"}}
+    assert cfg.tasks["multimodal"] == "minimax/MiniMax-M3"
+    assert cfg.tasks["image_generation"] == "minimax/image-01"
+    assert cfg.tasks["tts"] == "minimax/speech-2.8-turbo"
+
     flash = next(m for m in cfg.models if m.name == "deepseek/deepseek-v4-flash")
     assert flash.deployments[0].extra_body == {"thinking": {"type": "disabled"}}
 
@@ -111,6 +118,23 @@ def test_resolve_model_vision_content(tmp_path):
         ],
     }]
     assert cfg.resolve_model(model="deepseek/deepseek-chat", messages=messages) == "openrouter/google/gemini-3-flash-preview"
+
+
+def test_messages_have_multimodal_content():
+    from app.config import messages_have_multimodal_content, messages_have_vision_content
+    assert messages_have_multimodal_content([{"role": "user", "content": "hello"}]) is False
+    assert messages_have_multimodal_content([{
+        "role": "user",
+        "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,x"}}],
+    }]) is True
+    assert messages_have_multimodal_content([{
+        "role": "user",
+        "content": [{"type": "video_url", "video_url": {"url": "https://example.com/a.mp4"}}],
+    }]) is True
+    assert messages_have_vision_content([{
+        "role": "user",
+        "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,x"}}],
+    }]) is True
 
 
 def test_messages_have_vision_content():

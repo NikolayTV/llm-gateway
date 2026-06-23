@@ -29,6 +29,31 @@ def test_init_router_passes_deployment_extra_body():
     assert kwargs["model_list"][0]["litellm_params"]["extra_body"] == {"provider": {"order": ["nebius"]}}
 
 
+def test_init_router_passes_api_base():
+    config = GatewayConfig(
+        default_model="minimax/MiniMax-M3",
+        models=[
+            ModelConfig(
+                name="minimax/MiniMax-M3",
+                deployments=[
+                    Deployment(
+                        provider="minimax",
+                        model="minimax/MiniMax-M3",
+                        api_key_env="MINMAX_API_KEY",
+                        api_base="https://api.minimax.io/v1",
+                    )
+                ],
+            )
+        ],
+    )
+
+    with patch("litellm.router.Router") as router_cls:
+        init_router(config)
+
+    kwargs = router_cls.call_args.kwargs
+    assert kwargs["model_list"][0]["litellm_params"]["api_base"] == "https://api.minimax.io/v1"
+
+
 def test_prepare_completion_maps_json_schema_to_json_object_for_deepseek():
     messages = [{"role": "user", "content": "Hello"}]
     kwargs = {

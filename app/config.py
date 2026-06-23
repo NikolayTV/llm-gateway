@@ -25,6 +25,7 @@ class Deployment(BaseModel):
     provider: str
     model: str
     api_key_env: str
+    api_base: str | None = None
     extra_body: dict = {}
 
 
@@ -49,13 +50,19 @@ class GatewayConfig(BaseModel):
     def model_names(self) -> set[str]:
         return {m.name for m in self.models}
 
+    def get_deployment(self, model: str) -> Deployment | None:
+        for entry in self.models:
+            if entry.name == model and entry.deployments:
+                return entry.deployments[0]
+        return None
+
     def resolve_model(
         self,
         model: str | None = None,
         task_type: str | None = None,
         messages: list[dict] | None = None,
     ) -> str:
-        if messages and messages_have_vision_content(messages):
+        if messages and messages_have_multimodal_content(messages):
             vision_model = self.tasks.get("multimodal") or self.tasks.get("vision")
             if vision_model and vision_model in self.model_names:
                 return vision_model
@@ -74,15 +81,22 @@ class GatewayConfig(BaseModel):
         return self.default_model
 
 
-def messages_have_vision_content(messages: list[dict]) -> bool:
+MULTIMODAL_CONTENT_TYPES = ("image_url", "image", "video_url", "video")
+
+
+def messages_have_multimodal_content(messages: list[dict]) -> bool:
     for msg in messages:
         content = msg.get("content")
         if not isinstance(content, list):
             continue
         for part in content:
-            if isinstance(part, dict) and part.get("type") in ("image_url", "image"):
+            if isinstance(part, dict) and part.get("type") in MULTIMODAL_CONTENT_TYPES:
                 return True
     return False
+
+
+def messages_have_vision_content(messages: list[dict]) -> bool:
+    return messages_have_multimodal_content(messages)
 
 
 def load_config(path: Path = Path("models.yaml")) -> GatewayConfig:

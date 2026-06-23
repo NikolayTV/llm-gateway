@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, Depends
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app import llm, stt, usage
+from app import llm, minimax, stt, usage
 from app.auth import RequestContext, get_request_context
 
 router = APIRouter(prefix="/v1")
@@ -26,6 +26,22 @@ class ChatCompletionRequest(BaseModel):
     tools: list[dict] | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+
+
+class ImageGenerationRequest(BaseModel):
+    model: str | None = None
+    messages: list[dict] | None = None
+    prompt: str | None = None
+    aspect_ratio: str = "1:1"
+    subject_reference: list[dict] | None = None
+
+
+class TtsRequest(BaseModel):
+    model: str | None = None
+    text: str
+    voice_id: str = "English_expressive_narrator"
+    format: str = "mp3"
+    speed: float = 1.0
 
 
 @router.post("/chat/completions")
@@ -93,6 +109,80 @@ async def embeddings(
         metadata = {
             "requested_model": model,
             "actual_model": model,
+            "fallback_used": False,
+            "retry_count": 0,
+            "latency_ms": 0,
+        }
+        asyncio.create_task(usage.record_usage(pool, ctx, metadata, error=str(e)))
+        raise
+
+
+@router.post("/images/generations")
+async def image_generations(
+    body: ImageGenerationRequest,
+    request: Request,
+    ctx: RequestContext = Depends(get_request_context),
+):
+    pool = request.app.state.db_pool
+    config = request.app.state.gateway_config
+
+    try:
+        model = minimax.resolve_image_model(config, body.model)
+        if body.prompt:
+            prompt = body.prompt
+        elif body.messages:
+            prompt = minimax.extract_prompt(body.messages)
+        else:
+            raise fastapi.HTTPException(400, "Provide prompt or messages")
+
+        response, metadata = await minimax.generate_image(
+            config,
+            prompt,
+            model,
+            aspect_ratio=body.aspect_ratio,
+            subject_reference=body.subject_reference,
+        )
+        asyncio.create_task(usage.record_usage(pool, ctx, metadata))
+        return response.model_dump()
+    except fastapi.HTTPException:
+        raise
+    except Exception as e:
+        metadata = {
+            "requested_model": body.model or config.tasks.get("image_generation", "unknown"),
+            "actual_model": body.model or config.tasks.get("image_generation", "unknown"),
+            "fallback_used": False,
+            "retry_count": 0,
+            "latency_ms": 0,
+        }
+        asyncio.create_task(usage.record_usage(pool, ctx, metadata, error=str(e)))
+        raise
+
+
+@router.post("/tts")
+async def text_to_speech(
+    body: TtsRequest,
+    request: Request,
+    ctx: RequestContext = Depends(get_request_context),
+):
+    pool = request.app.state.db_pool
+    config = request.app.state.gateway_config
+
+    try:
+        model = minimax.resolve_tts_model(config, body.model)
+        response, metadata = await minimax.synthesize_speech(
+            config,
+            body.text,
+            model,
+            voice_id=body.voice_id,
+            audio_format=body.format,
+            speed=body.speed,
+        )
+        asyncio.create_task(usage.record_usage(pool, ctx, metadata, cost_usd=metadata.pop("cost_usd", None)))
+        return response.model_dump()
+    except Exception as e:
+        metadata = {
+            "requested_model": body.model or config.tasks.get("tts", "unknown"),
+            "actual_model": body.model or config.tasks.get("tts", "unknown"),
             "fallback_used": False,
             "retry_count": 0,
             "latency_ms": 0,
