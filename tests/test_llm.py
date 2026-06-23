@@ -54,6 +54,53 @@ def test_init_router_passes_api_base():
     assert kwargs["model_list"][0]["litellm_params"]["api_base"] == "https://api.minimax.io/v1"
 
 
+def test_init_router_skips_non_litellm_deployments():
+    config = GatewayConfig(
+        default_model="minimax/MiniMax-M3",
+        models=[
+            ModelConfig(
+                name="minimax/MiniMax-M3",
+                deployments=[
+                    Deployment(
+                        provider="minimax",
+                        model="minimax/MiniMax-M3",
+                        api_key_env="MINMAX_API_KEY",
+                        api_base="https://api.minimax.io/v1",
+                    )
+                ],
+            ),
+            ModelConfig(
+                name="minimax/image-01",
+                deployments=[
+                    Deployment(provider="minimax", model="image-01", api_key_env="MINMAX_API_KEY")
+                ],
+            ),
+            ModelConfig(
+                name="minimax/speech-2.8-turbo",
+                deployments=[
+                    Deployment(provider="minimax", model="speech-2.8-turbo", api_key_env="MINMAX_API_KEY")
+                ],
+            ),
+        ],
+    )
+
+    with patch("litellm.router.Router") as router_cls:
+        init_router(config)
+
+    model_names = [entry["model_name"] for entry in router_cls.call_args.kwargs["model_list"]]
+    assert model_names == ["minimax/MiniMax-M3"]
+
+
+def test_init_router_loads_production_models_yaml():
+    from pathlib import Path
+    from app.config import load_config
+
+    config = load_config(Path(__file__).resolve().parents[1] / "models.yaml")
+    with patch.dict("os.environ", {"MINMAX_API_KEY": "x", "DEEPSEEK_API_KEY": "x", "OPENROUTER_API_KEY": "x"}):
+        router = init_router(config)
+    assert router
+
+
 def test_prepare_completion_maps_json_schema_to_json_object_for_deepseek():
     messages = [{"role": "user", "content": "Hello"}]
     kwargs = {

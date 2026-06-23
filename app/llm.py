@@ -16,10 +16,21 @@ litellm.suppress_debug_info = True
 litellm.modify_params = True
 
 
+def _litellm_routable(model: str) -> bool:
+    try:
+        litellm.get_llm_provider(model)
+        return True
+    except Exception:
+        return False
+
+
 def init_router(config: GatewayConfig) -> litellm.router.Router:
     model_list = []
     for model in config.models:
         for deployment in model.deployments:
+            if not _litellm_routable(deployment.model):
+                logger.info("skipping non-litellm deployment", model=model.name, deployment=deployment.model)
+                continue
             litellm_params = {
                 "model": deployment.model,
                 "api_key": os.environ.get(deployment.api_key_env, ""),
