@@ -28,6 +28,9 @@ def test_load_production_models_yaml():
     flash = next(m for m in cfg.models if m.name == "deepseek/deepseek-v4-flash")
     assert flash.deployments[0].extra_body == {"thinking": {"type": "disabled"}}
 
+    assert cfg.fallbacks["deepseek/deepseek-v4-flash"] == ["openai/gpt-5.4-mini"]
+    assert cfg.fallbacks["minimax/MiniMax-M3"] == ["openai/gpt-5.4-mini"]
+
 
 def test_load_config_parses_models(tmp_path):
     cfg_file = tmp_path / "models.yaml"
