@@ -88,6 +88,30 @@ models:
           provider:
             order: ["nebius"]
 
+  - name: "openai/gpt-5.4-mini"
+    deployments:
+      - provider: openai
+        model: openai/gpt-5.4-mini
+        api_key_env: OPENAI_API_KEY
+
+  - name: "openai/gpt-5-mini"
+    deployments:
+      - provider: openai
+        model: openai/gpt-5-mini
+        api_key_env: OPENAI_API_KEY
+
+  - name: "openai/gpt-4.1-mini"
+    deployments:
+      - provider: openai
+        model: openai/gpt-4.1-mini
+        api_key_env: OPENAI_API_KEY
+
+  - name: "openai/o4-mini"
+    deployments:
+      - provider: openai
+        model: openai/o4-mini
+        api_key_env: OPENAI_API_KEY
+
   - name: "minimax/MiniMax-M3"
     deployments:
       - provider: minimax
@@ -97,20 +121,6 @@ models:
         extra_body:
           thinking:
             type: adaptive
-
-  - name: "minimax/MiniMax-M2.7"
-    deployments:
-      - provider: minimax
-        model: minimax/MiniMax-M2.7
-        api_key_env: MINMAX_API_KEY
-        api_base: https://api.minimax.io/v1
-
-  - name: "minimax/MiniMax-M2.7-highspeed"
-    deployments:
-      - provider: minimax
-        model: minimax/MiniMax-M2.7-highspeed
-        api_key_env: MINMAX_API_KEY
-        api_base: https://api.minimax.io/v1
 
   - name: "minimax/image-01"
     deployments:

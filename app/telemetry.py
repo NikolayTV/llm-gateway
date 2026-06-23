@@ -1,7 +1,8 @@
-import os
 import logging
 
 import httpx
+
+from app import config
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -16,8 +17,10 @@ logger = logging.getLogger(__name__)
 
 
 def init_tracing() -> None:
-    endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317")
-    service_name = os.getenv("OTEL_SERVICE_NAME", "llm-gateway")
+    endpoint = config.settings.otel_exporter_otlp_endpoint.strip()
+    if not endpoint:
+        return
+    service_name = config.settings.otel_service_name
 
     resource = Resource.create({SERVICE_NAME: service_name})
     provider = TracerProvider(resource=resource)

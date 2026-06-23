@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     port: int = 8090
     log_level: str = "INFO"
     log_format: str = "console"
+    otel_exporter_otlp_endpoint: str = ""
+    otel_service_name: str = "llm-gateway"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

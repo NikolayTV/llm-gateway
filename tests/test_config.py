@@ -10,6 +10,10 @@ def test_load_production_models_yaml():
     assert "deepseek/deepseek-v4-flash" in cfg.model_names
     assert "deepseek/deepseek-v4-pro" in cfg.model_names
     assert "deepseek/deepseek-chat" in cfg.model_names
+    assert "openai/gpt-5-mini" in cfg.model_names
+    assert "openai/gpt-5.4-mini" in cfg.model_names
+    assert "openai/gpt-4.1-mini" in cfg.model_names
+    assert "openai/o4-mini" in cfg.model_names
 
     thinking = next(m for m in cfg.models if m.name == "deepseek/deepseek-v4-flash-thinking")
     assert thinking.deployments[0].extra_body == {"thinking": {"type": "enabled"}}

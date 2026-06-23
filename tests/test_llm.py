@@ -96,7 +96,12 @@ def test_init_router_loads_production_models_yaml():
     from app.config import load_config
 
     config = load_config(Path(__file__).resolve().parents[1] / "models.yaml")
-    with patch.dict("os.environ", {"MINMAX_API_KEY": "x", "DEEPSEEK_API_KEY": "x", "OPENROUTER_API_KEY": "x"}):
+    with patch.dict("os.environ", {
+        "MINMAX_API_KEY": "x",
+        "DEEPSEEK_API_KEY": "x",
+        "OPENROUTER_API_KEY": "x",
+        "OPENAI_API_KEY": "x",
+    }):
         router = init_router(config)
     assert router
 

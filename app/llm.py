@@ -14,6 +14,7 @@ logger = structlog.get_logger()
 
 litellm.suppress_debug_info = True
 litellm.modify_params = True
+litellm.drop_params = True
 
 
 def _litellm_routable(model: str) -> bool:
